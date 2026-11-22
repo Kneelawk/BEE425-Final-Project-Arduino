@@ -1,7 +1,7 @@
 #ifndef LIQUID_CRYSTAL_H
 #define LIQUID_CRYSTAL_H
 
-#include <CoopThreads.h>
+#include <CyanThreads.h>
 
 class CoopLCD {
   ThreadManager *threads;
