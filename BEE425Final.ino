@@ -23,6 +23,9 @@ CyanThreads<8192> threads(32);
 CoopLCD lcd(&threads, LCD_DATA0, LCD_DATA1, LCD_DATA2, LCD_DATA3, LCD_DATA4, LCD_DATA5, LCD_DATA6, LCD_DATA7, LCD_REG_SEL, LCD_CLK);
 Debounce forward(&threads, BUTTON_FORWARD, HIGH);
 Debounce backward(&threads, BUTTON_BACKWARD, HIGH);
+Debounce left(&threads, ROTARY_LEFT, HIGH);
+Debounce right(&threads, ROTARY_RIGHT, HIGH);
+RotaryEncoder rotary(&left, &right);
 UIManager ui(&threads, &lcd, &forward, &backward);
 
 void setup() {

@@ -5,6 +5,7 @@
 
 #include "CoopLCD.h"
 #include "Debounce.h"
+#include "RotaryEncoder.h"
 
 class UIManager {
   ThreadManager *threads;
