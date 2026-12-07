@@ -7,16 +7,28 @@
 #include "Debounce.h"
 #include "RotaryEncoder.h"
 
+#define MAIN_OPT_COUNT 6
+#define MAIN_VISIBLE_OPT_COUNT 3
+
+#define FREQ_DEC_SIZE 3
+#define PHASE_DEC_SIZE 3
+#define AMPL_DEC_SIZE 3
+#define OFFSET_DEC_SIZE 3
+
 class UIManager {
   ThreadManager *threads;
   CoopLCD *lcd;
   Debounce *forward;
   Debounce *backward;
+  RotaryEncoder *rotary;
 
   bool running = true;
 
   // whether the display needs update
   bool needsUpdate = true;
+
+  // whether the display is currently updating
+  bool updating = false;
 
   // what screen the display is on
   // 0: main screen
@@ -25,7 +37,7 @@ class UIManager {
   // 3: phase select
   // 4: amplitude select
   // 5: offset select
-  uint32_t screen = 0;
+  uint8_t screen = 0;
 
   // Cursor position on the current screen
   // Main screen:
@@ -53,10 +65,10 @@ class UIManager {
   //   2: low end decimal
   //   3: Cancel
   //   4: Set
-  uint32_t cursorPos = 0;
+  uint8_t cursorPos = 0;
 
   // How far the main screen has scrolled
-  uint32_t mainScreenScroll = 0;
+  uint8_t mainScreenScroll = 0;
 
   // Whether the output is on right now
   bool outputActive = false;
@@ -65,32 +77,33 @@ class UIManager {
   // 0: sine wave
   // 1: triangle wave
   // 2: square wave
-  uint32_t waveformType = 0;
+  uint8_t waveformType = 0;
 
   // Decimals in the display frequency
-  uint8_t frequencyDec[3] = {1, 0, 0};
+  uint8_t frequencyDec[FREQ_DEC_SIZE] = {1, 0, 0};
   // Metric frequency multiplier
   // ' ' = * 10^0
   // 'k' = * 10^3
+  // 'M' = * 10^6
   uint8_t frequencyMul = ' ';
   // Position of the decimal in the frequency
   // 0 = just after 1st digit
   // 1 = just after 2nd digit
   // ...
-  uint32_t frequencyDecPos = 0;
+  uint8_t frequencyDecPos = 0;
 
   // Phase offset decimals
-  uint8_t phaseDec[3] = {0, 0, 0};
+  uint8_t phaseDec[PHASE_DEC_SIZE] = {0, 0, 0};
 
   // Amplitude decimals
-  uint8_t amplitudeDec[3] = {1, 0, 0};
+  uint8_t amplitudeDec[AMPL_DEC_SIZE] = {1, 0, 0};
 
   // Offset decimals
-  uint8_t offsetDec[3] = {0, 0, 0};
+  uint8_t offsetDec[OFFSET_DEC_SIZE] = {0, 0, 0};
 
 public:
 
-  UIManager(ThreadManager *threads, CoopLCD *lcd, Debounce *forward, Debounce *backward) : threads(threads), lcd(lcd), forward(forward), backward(backward) {}
+  UIManager(ThreadManager *threads, CoopLCD *lcd, Debounce *forward, Debounce *backward, RotaryEncoder *rotary) : threads(threads), lcd(lcd), forward(forward), backward(backward), rotary(rotary) {}
 
   virtual ~UIManager() { running = false; }
 
@@ -99,9 +112,27 @@ public:
 
 private:
 
+  void inputLock();
+
+  void handleRotary(bool right);
+
   void uiMainLoop();
 
+  void mainInputRotary(bool right);
+
   void mainScreenRender();
+
+  void mainOutputEnableRender(uint8_t y);
+
+  void mainWaveTypeRender(uint8_t y);
+
+  void mainFrequencyRender(uint8_t y);
+
+  void mainPhaseRender(uint8_t y);
+
+  void mainAmplitudeRender(uint8_t y);
+
+  void mainOffsetRender(uint8_t y);
 };
 
 #endif

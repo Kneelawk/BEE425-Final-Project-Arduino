@@ -17,32 +17,33 @@ void CoopLCD::begin() {
 
   digitalWrite(regSel, LOW);
   digitalWrite(clk, LOW);
-  threads->delay(40);
-  writeData(0x30);
-  threads->delay(5);
-  writeData(0x30);
+  threads->delay(40); // wait for lcd to power up
+  writeData(0x30); // wake up
+  threads->delay(5); // wait
+  writeData(0x30); // Wake up
   threads->delayMicroseconds(160);
-  writeData(0x30);
+  writeData(0x30); // WAKE UP
   threads->delayMicroseconds(160);
-  writeData(0x38);
-  writeData(0x01);
+  writeData(0x38); // set display mode
+  writeData(0x01); // clear display
   threads->delay(3);
-  writeData(0x0C);
-  writeData(0x06);
+  writeData(0x0F); // display on
+  writeData(0x06); // entry mode setup
 }
 
 void CoopLCD::clear() {
   writeCommand(0x01);
+  threads->delay(2);
 }
 
-const uint8_t DDRAM_ADDRS[] = {0, 40, 14, 54};
+const uint8_t DDRAM_ADDRS[] = {0x0, 0x40, 0x14, 0x54};
 void CoopLCD::setCursorPosition(uint8_t x, uint8_t y) {
   uint8_t ddramAddr = (DDRAM_ADDRS[y & 0x3] + x) & 0x7F;
   writeCommand(0x80 | ddramAddr);
 }
 
 void CoopLCD::print(const char *str) {
-  while (str) {
+  while (*str) {
     writeChar(*str);
     str++;
   }
@@ -75,7 +76,7 @@ void CoopLCD::writeData(uint8_t c) {
 
   // send clock pulse
   digitalWrite(clk, HIGH);
-  threads->delayNanoseconds(500);
+  threads->delayMicroseconds(2);
   digitalWrite(clk, LOW);
   threads->delayMicroseconds(60);
 }

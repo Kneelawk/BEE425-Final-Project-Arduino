@@ -7,18 +7,19 @@
 #include "Debounce.h"
 
 class RotaryEncoder {
-  Debounce *left;
-  Debounce *right;
+  ThreadManager *threads;
+  uint8_t left;
+  uint8_t right;
   std::function<void(bool)> listener;
 
   bool running = true;
 
-  bool leftActive, rightActive;
+  bool defaultValue;
 
 public:
 
-  RotaryEncoder(Debounce *left, Debounce *right)
-    : left(left), right(right), listener(), leftActive(false), rightActive(false) {}
+  RotaryEncoder(ThreadManager *threads, uint8_t left, uint8_t right, bool defaultValue)
+    : threads(threads), left(left), right(right), listener(), defaultValue(defaultValue) {}
 
   virtual ~RotaryEncoder() { running = false; }
 
@@ -28,9 +29,7 @@ public:
 
 private:
 
-  void leftListener(bool high);
-
-  void rightListener(bool high);
+  void rotaryLoop();
 };
 
 #endif

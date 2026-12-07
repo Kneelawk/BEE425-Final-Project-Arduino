@@ -1,20 +1,34 @@
+#include "core_pins.h"
 #include "RotaryEncoder.h"
 
 void RotaryEncoder::begin() {
-  left->setListener(std::bind(&RotaryEncoder::leftListener, this, std::placeholders::_1));
-  right->setListener(std::bind(&RotaryEncoder::rightListener, this, std::placeholders::_1));
+  threads->spawn(std::bind(&RotaryEncoder::rotaryLoop, this));
 }
 
-void RotaryEncoder::leftListener(bool high) {
-  if (!high && rightActive && !leftActive) {
-    listener(false);
-  }
-  leftActive = !high;
-}
+void RotaryEncoder::rotaryLoop() {
+  bool curRight = defaultValue;
+  bool curLeft = defaultValue;
+  bool prevRight = defaultValue;
+  bool prevLeft = defaultValue;
 
-void RotaryEncoder::rightListener(bool high) {
-  if (!high && leftActive && !rightActive) {
-    listener(true);
+  while (running) {
+    threads->delay(5); // note to self, don't loop with a delay less than 2ms
+
+    curRight = digitalRead(right);
+    curLeft = digitalRead(left);
+
+    // FIXME: only reads half a rotary turn which can cause false-positives
+    if (curRight != defaultValue && prevRight == defaultValue && curLeft == defaultValue) {
+      listener(true);
+      // threads->delay(10);
+    }
+
+    if (curLeft != defaultValue && prevLeft == defaultValue && curRight == defaultValue) {
+      listener(false);
+      // threads->delay(10);
+    }
+
+    prevRight = curRight;
+    prevLeft = curLeft;
   }
-  rightActive = !high;
 }
