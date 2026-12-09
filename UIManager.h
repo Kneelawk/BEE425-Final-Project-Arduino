@@ -10,6 +10,8 @@
 #define MAIN_OPT_COUNT 6
 #define MAIN_VISIBLE_OPT_COUNT 3
 
+#define EDITOR_SCREEN_CENTER_Y 1
+
 #define FREQ_DEC_SIZE 3
 #define PHASE_DEC_SIZE 3
 #define AMPL_DEC_SIZE 3
@@ -31,18 +33,17 @@ class UIManager {
   bool running = true;
 
   // whether the display needs update
-  bool needsUpdate = true;
+  bool redraw = true;
 
   // whether the display is currently updating
-  bool updating = false;
+  bool redrawLock = false;
 
   // what screen the display is on
   // 0: main screen
-  // 1: waveform select
-  // 2: frequency select
-  // 3: phase select
-  // 4: amplitude select
-  // 5: offset select
+  // 1: frequency select
+  // 2: phase select
+  // 3: amplitude select
+  // 4: offset select
   uint8_t screen = 0;
 
   // Cursor position on the current screen
@@ -53,10 +54,6 @@ class UIManager {
   //   3: Phase Select
   //   4: Amplitude Select
   //   5: Offset Select
-  // Waveform Screen:
-  //   0: Waveform type
-  //   1: Cancel
-  //   2: Set
   // Frequency Screen:
   //   0: high end decimal
   //   1: middle decimal
@@ -87,16 +84,21 @@ class UIManager {
 
   // Decimals in the display frequency
   uint8_t frequencyDec[FREQ_DEC_SIZE] = {1, 0, 0};
+  uint8_t frequencyDecEd[FREQ_DEC_SIZE] = {1, 0, 0};
   // Metric frequency multiplier
   // ' ' = * 10^0
   // 'k' = * 10^3
   // 'M' = * 10^6
   uint8_t frequencyMul = ' ';
+  uint8_t frequencyMulEd = ' ';
   // Position of the decimal in the frequency
   // 0 = just after 1st digit
   // 1 = just after 2nd digit
   // ...
   uint8_t frequencyDecPos = 0;
+  uint8_t frequencyDecPosEd = 0;
+  // Whether the thing under the cursor is being edited
+  bool frequencyEditCursor = false;
 
   // Phase offset decimals
   uint8_t phaseDec[PHASE_DEC_SIZE] = {0, 0, 0};
@@ -140,11 +142,19 @@ private:
 
   void mainFrequencyRender(uint8_t y);
 
+  void frequencyRender(uint8_t dec[FREQ_DEC_SIZE], uint8_t mul, uint8_t decPos);
+
   void mainPhaseRender(uint8_t y);
 
   void mainAmplitudeRender(uint8_t y);
 
   void mainOffsetRender(uint8_t y);
+
+  void frequencyInput(uint8_t input);
+
+  void frequencyScreenRender();
+
+  void editorButtons(uint8_t cursor);
 };
 
 #endif
