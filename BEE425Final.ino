@@ -51,5 +51,5 @@ void setup() {
 
 void loop() {
   // repeatedly hand off to threads
-  threads.delay(1000);
+  threads.delay(100);
 }

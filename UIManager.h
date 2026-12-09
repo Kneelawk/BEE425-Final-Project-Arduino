@@ -15,6 +15,12 @@
 #define AMPL_DEC_SIZE 3
 #define OFFSET_DEC_SIZE 3
 
+#define INPUT_FORWARD 1
+#define INPUT_BACKWARD 2
+#define INPUT_LEFT 4
+#define INPUT_RIGHT 8
+#define INPUT_ROTARY_MASK 0xC
+
 class UIManager {
   ThreadManager *threads;
   CoopLCD *lcd;
@@ -114,11 +120,17 @@ private:
 
   void inputLock();
 
+  void handleForward(bool press);
+
+  void handleBackward(bool press);
+
   void handleRotary(bool right);
+
+  void handleInput(uint8_t input);
 
   void uiMainLoop();
 
-  void mainInputRotary(bool right);
+  void mainInput(uint8_t input);
 
   void mainScreenRender();
 

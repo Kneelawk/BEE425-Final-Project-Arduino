@@ -27,7 +27,7 @@ void CoopLCD::begin() {
   writeData(0x38); // set display mode
   writeData(0x01); // clear display
   threads->delay(3);
-  writeData(0x0F); // display on
+  writeData(0x0C); // display on
   writeData(0x06); // entry mode setup
 }
 
@@ -40,6 +40,18 @@ const uint8_t DDRAM_ADDRS[] = {0x0, 0x40, 0x14, 0x54};
 void CoopLCD::setCursorPosition(uint8_t x, uint8_t y) {
   uint8_t ddramAddr = (DDRAM_ADDRS[y & 0x3] + x) & 0x7F;
   writeCommand(0x80 | ddramAddr);
+}
+
+void CoopLCD::cursorOn(bool on) {
+  _cursorOn = on;
+
+  writeData(0x0C | ((!!_cursorOn) << 1) | (!!_cursorBlink));
+}
+
+void CoopLCD::cursorBlink(bool blink) {
+  _cursorBlink = blink;
+
+  writeData(0x0C | ((!!_cursorOn) << 1) | (!!_cursorBlink));
 }
 
 void CoopLCD::print(const char *str) {
