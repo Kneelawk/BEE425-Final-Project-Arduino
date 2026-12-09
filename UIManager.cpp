@@ -121,6 +121,7 @@ void UIManager::mainInput(uint8_t input) {
         memcpy(frequencyDecEd, frequencyDec, FREQ_DEC_SIZE);
         frequencyMulEd = frequencyMul;
         frequencyDecPosEd = frequencyDecPos;
+        frequencyEditCursor = false;
 
         screen = 1;
         cursorPos = 0;
