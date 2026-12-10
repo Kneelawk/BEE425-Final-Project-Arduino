@@ -7,8 +7,21 @@
 #include "Debounce.h"
 #include "RotaryEncoder.h"
 
+#define SCREEN_MAIN 0
+#define SCREEN_FREQUENCY 1
+#define SCREEN_PHASE 2
+#define SCREEN_AMPLITUDE 3
+#define SCREEN_OFFSET 4
+
 #define MAIN_OPT_COUNT 6
 #define MAIN_VISIBLE_OPT_COUNT 3
+
+#define MAIN_POS_OUTPUT 0
+#define MAIN_POS_WAVE_TYPE 1
+#define MAIN_POS_FREQUENCY 2
+#define MAIN_POS_PHASE 3
+#define MAIN_POS_AMPLITUDE 4
+#define MAIN_POS_OFFSET 5
 
 #define EDITOR_SCREEN_CENTER_Y 1
 
@@ -22,6 +35,10 @@
 #define INPUT_LEFT 4
 #define INPUT_RIGHT 8
 #define INPUT_ROTARY_MASK 0xC
+
+#define SIMPLE_RES_NOTHING 0
+#define SIMPLE_RES_CANCEL 1
+#define SIMPLE_RES_SAVE 2
 
 class UIManager {
   ThreadManager *threads;
@@ -70,6 +87,9 @@ class UIManager {
   //   4: Set
   uint8_t cursorPos = 0;
 
+  // Whether the thing under the cursor is being edited
+  bool editCursor = false;
+
   // How far the main screen has scrolled
   uint8_t mainScreenScroll = 0;
 
@@ -97,17 +117,18 @@ class UIManager {
   // ...
   uint8_t frequencyDecPos = 0;
   uint8_t frequencyDecPosEd = 0;
-  // Whether the thing under the cursor is being edited
-  bool frequencyEditCursor = false;
 
   // Phase offset decimals
   uint8_t phaseDec[PHASE_DEC_SIZE] = {0, 0, 0};
+  uint8_t phaseDecEd[PHASE_DEC_SIZE] = {0, 0, 0};
 
   // Amplitude decimals
   uint8_t amplitudeDec[AMPL_DEC_SIZE] = {1, 0, 0};
+  uint8_t amplitudeDecEd[AMPL_DEC_SIZE] = {1, 0, 0};
 
   // Offset decimals
   uint8_t offsetDec[OFFSET_DEC_SIZE] = {0, 0, 0};
+  uint8_t offsetDecEd[OFFSET_DEC_SIZE] = {0, 0, 0};
 
 public:
 
@@ -146,13 +167,31 @@ private:
 
   void mainPhaseRender(uint8_t y);
 
+  void phaseRender(uint8_t dec[PHASE_DEC_SIZE]);
+
   void mainAmplitudeRender(uint8_t y);
 
   void mainOffsetRender(uint8_t y);
 
+  void voltageRender(uint8_t *dec, uint8_t decSize);
+
   void frequencyInput(uint8_t input);
 
   void frequencyScreenRender();
+
+  void phaseInput(uint8_t input);
+
+  void phaseScreenRender();
+
+  void amplitudeInput(uint8_t input);
+
+  void amplitudeScreenRender();
+
+  void offsetInput(uint8_t input);
+
+  void offsetScreenRender();
+
+  uint8_t simpleScreenInput(uint8_t input, uint8_t *dec, uint8_t decSize);
 
   void editorButtons(uint8_t cursor);
 };

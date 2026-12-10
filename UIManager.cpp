@@ -42,12 +42,21 @@ void UIManager::handleInput(uint8_t input) {
   inputLock();
 
   switch (screen) {
-    case 0:
+    case SCREEN_MAIN:
     default:
       mainInput(input);
       break;
-    case 1:
+    case SCREEN_FREQUENCY:
       frequencyInput(input);
+      break;
+    case SCREEN_PHASE:
+      phaseInput(input);
+      break;
+    case SCREEN_AMPLITUDE:
+      amplitudeInput(input);
+      break;
+    case SCREEN_OFFSET:
+      offsetInput(input);
       break;
   }
 }
@@ -63,12 +72,21 @@ void UIManager::uiMainLoop() {
       redrawLock = true;
       redraw = false;
       switch (screen) {
-        case 0:
+        case SCREEN_MAIN:
         default:
           mainScreenRender();
           break;
-        case 1:
+        case SCREEN_FREQUENCY:
           frequencyScreenRender();
+          break;
+        case SCREEN_PHASE:
+          phaseScreenRender();
+          break;
+        case SCREEN_AMPLITUDE:
+          amplitudeScreenRender();
+          break;
+        case SCREEN_OFFSET:
+          offsetScreenRender();
           break;
       }
       redrawLock = false;
@@ -100,14 +118,14 @@ void UIManager::mainInput(uint8_t input) {
     Serial.println(mainScreenScroll);
   } else if (input == INPUT_FORWARD) {
     switch (cursorPos) {
-      case 0:
+      case MAIN_POS_OUTPUT:
         outputActive = !outputActive;
         Serial.print("outputActive: ");
         Serial.println(outputActive);
         // TODO: activate output
         break;
 
-      case 1:
+      case MAIN_POS_WAVE_TYPE:
         waveformType++;
         if (waveformType > 2) {
           waveformType = 0;
@@ -117,16 +135,46 @@ void UIManager::mainInput(uint8_t input) {
         // TODO: set waveform type
         break;
       
-      case 2:
+      case MAIN_POS_FREQUENCY:
         memcpy(frequencyDecEd, frequencyDec, FREQ_DEC_SIZE);
         frequencyMulEd = frequencyMul;
         frequencyDecPosEd = frequencyDecPos;
-        frequencyEditCursor = false;
 
-        screen = 1;
+        screen = SCREEN_FREQUENCY;
         cursorPos = 0;
+        editCursor = false;
 
         Serial.println("# Screen: Frequency");
+        break;
+
+      case MAIN_POS_PHASE:
+        memcpy(phaseDecEd, phaseDec, PHASE_DEC_SIZE);
+
+        screen = SCREEN_PHASE;
+        cursorPos = 0;
+        editCursor = false;
+
+        Serial.println("# Screen: Phase");
+        break;
+
+      case MAIN_POS_AMPLITUDE:
+        memcpy(amplitudeDecEd, amplitudeDec, AMPL_DEC_SIZE);
+
+        screen = SCREEN_AMPLITUDE;
+        cursorPos = 0;
+        editCursor = false;
+
+        Serial.println("# Screen: Amplitude");
+        break;
+
+      case MAIN_POS_OFFSET:
+        memcpy(offsetDecEd, offsetDec, OFFSET_DEC_SIZE);
+
+        screen = SCREEN_OFFSET;
+        cursorPos = 0;
+        editCursor = false;
+
+        Serial.println("# Screen: Offset");
         break;
 
       default:
@@ -164,22 +212,22 @@ void UIManager::mainScreenRender() {
     }
 
     switch (i) {
-      case 0:
+      case MAIN_POS_OUTPUT:
         mainOutputEnableRender(y + 1);
         break;
-      case 1:
+      case MAIN_POS_WAVE_TYPE:
         mainWaveTypeRender(y + 1);
         break;
-      case 2:
+      case MAIN_POS_FREQUENCY:
         mainFrequencyRender(y + 1);
         break;
-      case 3:
+      case MAIN_POS_PHASE:
         mainPhaseRender(y + 1);
         break;
-      case 4:
+      case MAIN_POS_AMPLITUDE:
         mainAmplitudeRender(y + 1);
         break;
-      case 5:
+      case MAIN_POS_OFFSET:
         mainOffsetRender(y + 1);
         break;
     }
@@ -273,8 +321,12 @@ void UIManager::mainPhaseRender(uint8_t y) {
 
   lcd->setCursorPosition(20 - 4, y);
   
+  phaseRender(phaseDec);
+}
+
+void UIManager::phaseRender(uint8_t dec[PHASE_DEC_SIZE]) {
   for (uint8_t i = 0; i < PHASE_DEC_SIZE; i++) {
-    lcd->writeChar(phaseDec[i] + '0');
+    lcd->writeChar(dec[i] + '0');
   }
 
   lcd->writeChar('\xDF'); // degree symbol
@@ -286,15 +338,7 @@ void UIManager::mainAmplitudeRender(uint8_t y) {
 
   lcd->setCursorPosition(20 - 5, y);
 
-  for (uint8_t i = 0; i < AMPL_DEC_SIZE; i++) {
-    lcd->writeChar(amplitudeDec[i] + '0');
-    
-    if (i == 0) {
-      lcd->writeChar('.');
-    }
-  }
-
-  lcd->writeChar('V');
+  voltageRender(amplitudeDec, AMPL_DEC_SIZE);
 }
 
 void UIManager::mainOffsetRender(uint8_t y) {
@@ -303,8 +347,12 @@ void UIManager::mainOffsetRender(uint8_t y) {
 
   lcd->setCursorPosition(20 - 5, y);
 
-  for (uint8_t i = 0; i < OFFSET_DEC_SIZE; i++) {
-    lcd->writeChar(offsetDec[i] + '0');
+  voltageRender(offsetDec, OFFSET_DEC_SIZE);
+}
+
+void UIManager::voltageRender(uint8_t *dec, uint8_t decSize) {
+  for (uint8_t i = 0; i < decSize; i++) {
+    lcd->writeChar(dec[i] + '0');
     
     if (i == 0) {
       lcd->writeChar('.');
@@ -316,12 +364,12 @@ void UIManager::mainOffsetRender(uint8_t y) {
 
 void UIManager::frequencyInput(uint8_t input) {
   if (input == INPUT_RIGHT) {
-    if (frequencyEditCursor) {
+    if (editCursor) {
       if (cursorPos < FREQ_DEC_SIZE) {
-        if (frequencyDecEd[cursorPos] >= 9) {
-          frequencyDecEd[cursorPos] = 0;
+        if (frequencyDecEd[cursorPos] <= 0) {
+          frequencyDecEd[cursorPos] = 9;
         } else {
-          frequencyDecEd[cursorPos]++;
+          frequencyDecEd[cursorPos]--;
         }
       } else if (cursorPos == FREQ_DEC_SIZE) {
         if (frequencyDecPosEd < (FREQ_DEC_SIZE - 1)) {
@@ -339,10 +387,11 @@ void UIManager::frequencyInput(uint8_t input) {
       }
     } else if (cursorPos < (FREQ_DEC_SIZE + 3)) {
       // weird decimal point jank
+      // why did i do it this way??
       if (cursorPos == frequencyDecPosEd) {
         cursorPos = FREQ_DEC_SIZE;
       } else if (cursorPos == FREQ_DEC_SIZE) {
-        // handle decimal point edge case
+        // handle decimal point edge case jank
         if (frequencyDecPosEd + 1 == FREQ_DEC_SIZE) {
           cursorPos = FREQ_DEC_SIZE + 1;
         } else {
@@ -359,12 +408,12 @@ void UIManager::frequencyInput(uint8_t input) {
   }
 
   if (input == INPUT_LEFT) {
-    if (frequencyEditCursor) {
+    if (editCursor) {
       if (cursorPos < FREQ_DEC_SIZE) {
-        if (frequencyDecEd[cursorPos] <= 0) {
-          frequencyDecEd[cursorPos] = 9;
+        if (frequencyDecEd[cursorPos] >= 9) {
+          frequencyDecEd[cursorPos] = 0;
         } else {
-          frequencyDecEd[cursorPos]--;
+          frequencyDecEd[cursorPos]++;
         }
       } else if (cursorPos == FREQ_DEC_SIZE) {
         if (frequencyDecPosEd > 0) {
@@ -392,6 +441,7 @@ void UIManager::frequencyInput(uint8_t input) {
       } else if (cursorPos == FREQ_DEC_SIZE) {
         cursorPos = frequencyDecPosEd;
       } else if (cursorPos == FREQ_DEC_SIZE + 1) {
+        // more decimal point edge case jank
         if (frequencyDecPosEd + 1 == FREQ_DEC_SIZE) {
           cursorPos = FREQ_DEC_SIZE;
         } else {
@@ -407,23 +457,23 @@ void UIManager::frequencyInput(uint8_t input) {
 
   if (input == INPUT_FORWARD) {
     if (cursorPos < (FREQ_DEC_SIZE + 2)) {
-      frequencyEditCursor = !frequencyEditCursor;
+      editCursor = !editCursor;
     } else if (cursorPos == (FREQ_DEC_SIZE + 2)) {
       // cancel
-      screen = 0;
-      cursorPos = 2;
+      screen = SCREEN_MAIN;
+      cursorPos = MAIN_POS_FREQUENCY;
       Serial.println("Frequency Cancel");
     } else if (cursorPos == (FREQ_DEC_SIZE + 3)) {
       memcpy(frequencyDec, frequencyDecEd, FREQ_DEC_SIZE);
       frequencyMul = frequencyMulEd;
       frequencyDecPos = frequencyDecPosEd;
       
-      screen = 0;
-      cursorPos = 2;
+      screen = SCREEN_MAIN;
+      cursorPos = MAIN_POS_FREQUENCY;
       Serial.println("Frequency Set");
       Serial.print("  dec = ");
       for (uint8_t i = 0; i < FREQ_DEC_SIZE; i++) {
-        Serial.print(frequencyDec[i] + '0');
+        Serial.write(frequencyDec[i] + '0');
       }
       Serial.println();
       Serial.print("  decPos = ");
@@ -437,8 +487,8 @@ void UIManager::frequencyInput(uint8_t input) {
 
   if (input == INPUT_BACKWARD) {
     // cancel
-    screen = 0;
-    cursorPos = 2;
+    screen = SCREEN_MAIN;
+    cursorPos = MAIN_POS_FREQUENCY;
     Serial.println("Frequency Cancel");
   }
 
@@ -464,10 +514,211 @@ void UIManager::frequencyScreenRender() {
   if (cursorPos < (FREQ_DEC_SIZE + 2)) {
     lcd->setCursorPosition(FREQUENCY_SCREEN_CENTER_X + (cursorPos == FREQ_DEC_SIZE ? frequencyDecPosEd + 1 : ((cursorPos > frequencyDecPosEd && cursorPos <= FREQ_DEC_SIZE) ? cursorPos + 1 : cursorPos)), EDITOR_SCREEN_CENTER_Y);
     lcd->cursorOn(true);
-    if (frequencyEditCursor) {
+    if (editCursor) {
       lcd->cursorBlink(true);
     }
   }
+}
+
+void UIManager::phaseInput(uint8_t input) {
+  uint8_t res = simpleScreenInput(input, phaseDecEd, PHASE_DEC_SIZE);
+
+  if (res) {
+    cursorPos = MAIN_POS_PHASE;
+
+    if (res == SIMPLE_RES_SAVE) {
+      memcpy(phaseDec, phaseDecEd, PHASE_DEC_SIZE);
+
+      Serial.println("Phase Set");
+      Serial.print("  dec = ");
+      for (uint8_t i = 0; i < PHASE_DEC_SIZE; i++) {
+        Serial.write(phaseDec[i] + '0');
+      }
+      Serial.println();
+
+      // TODO: set phase
+    } else {
+      Serial.println("Phase Cancel");
+    }
+  }
+}
+
+const uint8_t PHASE_SCREEN_CENTER_X = (20 - (PHASE_DEC_SIZE + 1)) / 2;
+void UIManager::phaseScreenRender() {
+  Serial.println("PhaseScreenRender");
+
+  lcd->cursorOn(false);
+  lcd->cursorBlink(false);
+  lcd->clear();
+
+  lcd->setCursorPosition(0, 0);
+  lcd->print("((  Phase Editor  ))");
+
+  lcd->setCursorPosition(PHASE_SCREEN_CENTER_X, EDITOR_SCREEN_CENTER_Y);
+  phaseRender(phaseDecEd);
+
+  editorButtons(cursorPos - PHASE_DEC_SIZE);
+
+  if (cursorPos < PHASE_DEC_SIZE) {
+    lcd->setCursorPosition(PHASE_SCREEN_CENTER_X + cursorPos, EDITOR_SCREEN_CENTER_Y);
+    lcd->cursorOn(true);
+    if (editCursor) {
+      lcd->cursorBlink(true);
+    }
+  }
+}
+
+void UIManager::amplitudeInput(uint8_t input) {
+  uint8_t res = simpleScreenInput(input, amplitudeDecEd, AMPL_DEC_SIZE);
+  
+  if (res) {
+    cursorPos = MAIN_POS_AMPLITUDE;
+
+    if (res == SIMPLE_RES_SAVE) {
+      memcpy(amplitudeDec, amplitudeDecEd, AMPL_DEC_SIZE);
+
+      Serial.println("Amplitude Set");
+      Serial.print("  dec = ");
+      for (uint8_t i = 0; i < AMPL_DEC_SIZE; i++) {
+        Serial.write(amplitudeDec[i] + '0');
+      }
+      Serial.println();
+
+      // TODO: set amplitude
+    } else {
+      Serial.println("Amplitude Cancel");
+    }
+  }
+}
+
+const uint8_t AMPLITUDE_SCREEN_CENTER_X = (20 - (AMPL_DEC_SIZE + 2)) / 2;
+void UIManager::amplitudeScreenRender() {
+  Serial.println("AmplitudeScreenRender");
+
+  lcd->cursorOn(false);
+  lcd->cursorBlink(false);
+  lcd->clear();
+
+  lcd->setCursorPosition(0, 0);
+  lcd->print("((Amplitude Editor))");
+
+  lcd->setCursorPosition(AMPLITUDE_SCREEN_CENTER_X, EDITOR_SCREEN_CENTER_Y);
+  voltageRender(amplitudeDecEd, AMPL_DEC_SIZE);
+
+  editorButtons(cursorPos - AMPL_DEC_SIZE);
+
+  if (cursorPos < AMPL_DEC_SIZE) {
+    lcd->setCursorPosition(AMPLITUDE_SCREEN_CENTER_X + (cursorPos > 0 ? cursorPos + 1 : cursorPos), EDITOR_SCREEN_CENTER_Y);
+    lcd->cursorOn(true);
+    if (editCursor) {
+      lcd->cursorBlink(true);
+    }
+  }
+}
+
+void UIManager::offsetInput(uint8_t input) {
+  uint8_t res = simpleScreenInput(input, offsetDecEd, OFFSET_DEC_SIZE);
+  
+  if (res) {
+    cursorPos = MAIN_POS_OFFSET;
+
+    if (res == SIMPLE_RES_SAVE) {
+      memcpy(offsetDec, offsetDecEd, OFFSET_DEC_SIZE);
+
+      Serial.println("Offset Set");
+      Serial.print("  dec = ");
+      for (uint8_t i = 0; i < OFFSET_DEC_SIZE; i++) {
+        Serial.write(offsetDec[i] + '0');
+      }
+      Serial.println();
+
+      // TODO: set offset
+    } else {
+      Serial.println("Offset Cancel");
+    }
+  }
+}
+
+const uint8_t OFFSET_SCREEN_CENTER_X = (20 - (OFFSET_DEC_SIZE + 2)) / 2;
+void UIManager::offsetScreenRender() {
+  Serial.println("OffsetScreenRender");
+
+  lcd->cursorOn(false);
+  lcd->cursorBlink(false);
+  lcd->clear();
+
+  lcd->setCursorPosition(0, 0);
+  lcd->print("(( Offset  Editor ))");
+
+  lcd->setCursorPosition(OFFSET_SCREEN_CENTER_X, EDITOR_SCREEN_CENTER_Y);
+  voltageRender(offsetDecEd, OFFSET_DEC_SIZE);
+
+  editorButtons(cursorPos - OFFSET_DEC_SIZE);
+
+  if (cursorPos < OFFSET_DEC_SIZE) {
+    lcd->setCursorPosition(OFFSET_SCREEN_CENTER_X + (cursorPos > 0 ? cursorPos + 1 : cursorPos), EDITOR_SCREEN_CENTER_Y);
+    lcd->cursorOn(true);
+    if (editCursor) {
+      lcd->cursorBlink(true);
+    }
+  }
+}
+
+uint8_t UIManager::simpleScreenInput(uint8_t input, uint8_t *dec, uint8_t decSize) {
+  if (input == INPUT_RIGHT) {
+    if (editCursor) {
+      if (cursorPos < decSize) {
+        if (dec[cursorPos] <= 0) {
+          dec[cursorPos] = 9;
+        } else {
+          dec[cursorPos]--;
+        }
+      }
+    } else if (cursorPos < decSize + 1) {
+      cursorPos++;
+    } else {
+      cursorPos = 0;
+    }
+  }
+
+  if (input == INPUT_LEFT) {
+    if (editCursor) {
+      if (cursorPos < decSize) {
+        if (dec[cursorPos] >= 9) {
+          dec[cursorPos] = 0;
+        } else {
+          dec[cursorPos]++;
+        }
+      }
+    } else if (cursorPos > 0) {
+      cursorPos--;
+    } else {
+      cursorPos = decSize + 1;
+    }
+  }
+
+  if (input == INPUT_FORWARD) {
+    if (cursorPos < decSize) {
+      editCursor = !editCursor;
+    } else if (cursorPos == decSize) {
+      screen = SCREEN_MAIN;
+      redraw = true;
+      return SIMPLE_RES_CANCEL;
+    } else if (cursorPos == decSize + 1) {
+      screen = SCREEN_MAIN;
+      redraw = true;
+      return SIMPLE_RES_SAVE;
+    }
+  }
+
+  if (input == INPUT_BACKWARD) {
+    screen = SCREEN_MAIN;
+    redraw = true;
+    return SIMPLE_RES_CANCEL;
+  }
+
+  redraw = true;
+  return SIMPLE_RES_NOTHING;
 }
 
 void UIManager::editorButtons(uint8_t cursor) {
