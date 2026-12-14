@@ -6,6 +6,12 @@ void UIManager::begin() {
   forward->setListener(std::bind(&UIManager::handleForward, this, std::placeholders::_1));
   backward->setListener(std::bind(&UIManager::handleBackward, this, std::placeholders::_1));
   rotary->setListener(std::bind(&UIManager::handleRotary, this, std::placeholders::_1));
+
+  // set the wavegen to produce a 1Hz frequency by default
+  wavegen->setFrequency(1);
+
+  digipot->disable(POT_0);
+  digipot->write(POT_1, 0x80 - OFFSET_ADJUST);
 }
 
 void UIManager::inputLock() {
@@ -122,7 +128,16 @@ void UIManager::mainInput(uint8_t input) {
         outputActive = !outputActive;
         Serial.print("outputActive: ");
         Serial.println(outputActive);
-        // TODO: activate output
+        
+        // activate output
+        wavegen->enable(outputActive);
+        if (outputActive) {
+          digipot->write(POT_0, amplitudeBits);
+          digipot->write(POT_1, offsetBits);
+        } else {
+          digipot->disable(POT_0);
+          digipot->write(POT_1, 0x80);
+        }
         break;
 
       case MAIN_POS_WAVE_TYPE:
@@ -132,7 +147,9 @@ void UIManager::mainInput(uint8_t input) {
         }
         Serial.print("waveformType: ");
         Serial.println(waveformType);
-        // TODO: set waveform type
+
+        // set waveform type
+        wavegen->setWaveType(waveformType);
         break;
       
       case MAIN_POS_FREQUENCY:
@@ -345,8 +362,9 @@ void UIManager::mainOffsetRender(uint8_t y) {
   lcd->setCursorPosition(0, y);
   lcd->print(" Offset:");
 
-  lcd->setCursorPosition(20 - 5, y);
+  lcd->setCursorPosition(20 - 6, y);
 
+  lcd->writeChar(offsetSign);
   voltageRender(offsetDec, OFFSET_DEC_SIZE);
 }
 
@@ -377,11 +395,11 @@ void UIManager::frequencyInput(uint8_t input) {
         }
       } else if (cursorPos == FREQ_DEC_SIZE + 1) {
         switch (frequencyMulEd) {
-          case ' ':
+          case 'M':
             frequencyMulEd = 'k';
             break;
           case 'k':
-            frequencyMulEd = 'M';
+            frequencyMulEd = ' ';
             break;
         }
       }
@@ -421,11 +439,11 @@ void UIManager::frequencyInput(uint8_t input) {
         }
       } else if (cursorPos == FREQ_DEC_SIZE + 1) {
         switch (frequencyMulEd) {
-          case 'M':
+          case ' ':
             frequencyMulEd = 'k';
             break;
           case 'k':
-            frequencyMulEd = ' ';
+            frequencyMulEd = 'M';
             break;
         }
       }
@@ -481,7 +499,44 @@ void UIManager::frequencyInput(uint8_t input) {
       Serial.print("  mul = ");
       Serial.println(frequencyMul);
 
-      // TODO: set frequency
+      // set frequency
+      float frequency = frequencyDec[0];
+      for (uint8_t i = 1; i < FREQ_DEC_SIZE; i++) {
+        frequency *= 10;
+        frequency += frequencyDec[i];
+      }
+
+      Serial.print("  freq(no-scale) = ");
+      Serial.println(frequency, 3);
+
+      switch (frequencyDecPos) {
+        case 0:
+        default:
+          frequency /= 100.0;
+          break;
+        case 1:
+          frequency /= 10.0;
+          break;
+        case 2:
+          break;
+      }
+
+      switch (frequencyMul) {
+        case ' ':
+        default:
+          break;
+        case 'k':
+          frequency *= 1000.0;
+          break;
+        case 'M':
+          frequency *= 1000000.0;
+          break;
+      }
+
+      Serial.print("  freq = ");
+      Serial.println(frequency, 2);
+
+      wavegen->setFrequency(frequency);
     }
   }
 
@@ -536,7 +591,17 @@ void UIManager::phaseInput(uint8_t input) {
       }
       Serial.println();
 
-      // TODO: set phase
+      // set phase
+      float phase = phaseDec[0];
+      for (uint8_t i = 1; i < PHASE_DEC_SIZE; i++) {
+        phase *= 10;
+        phase += phaseDec[i];
+      }
+
+      Serial.print("  phase = ");
+      Serial.println(phase, 1);
+
+      wavegen->setPhase(phase);
     } else {
       Serial.println("Phase Cancel");
     }
@@ -584,7 +649,31 @@ void UIManager::amplitudeInput(uint8_t input) {
       }
       Serial.println();
 
-      // TODO: set amplitude
+      // set amplitude
+      uint32_t fullAmplitude = amplitudeDec[0];
+      for (uint8_t i = 1; i < AMPL_DEC_SIZE; i++) {
+        fullAmplitude *= 10;
+        fullAmplitude += amplitudeDec[i];
+      }
+
+      Serial.print("  full ampl = ");
+      Serial.println(fullAmplitude);
+
+      fullAmplitude *= AMPLITUDE_SCALE;
+      fullAmplitude /= 500;
+
+      if (fullAmplitude > 255) {
+        amplitudeBits = 255;
+      } else {
+        amplitudeBits = (uint8_t) fullAmplitude;
+      }
+
+      Serial.print("  amplitude bits = ");
+      Serial.println(amplitudeBits);
+
+      if (outputActive) {
+        digipot->write(POT_0, amplitudeBits);
+      }
     } else {
       Serial.println("Amplitude Cancel");
     }
@@ -624,22 +713,52 @@ void UIManager::offsetInput(uint8_t input) {
 
     if (res == SIMPLE_RES_SAVE) {
       memcpy(offsetDec, offsetDecEd, OFFSET_DEC_SIZE);
+      offsetSign = offsetSignEd;
 
       Serial.println("Offset Set");
       Serial.print("  dec = ");
-      for (uint8_t i = 0; i < OFFSET_DEC_SIZE; i++) {
+      for (uint8_t i = 1; i < OFFSET_DEC_SIZE; i++) {
         Serial.write(offsetDec[i] + '0');
       }
       Serial.println();
 
-      // TODO: set offset
+      uint32_t fullOffset = offsetDec[0];
+      for (uint8_t i = 1; i < OFFSET_DEC_SIZE; i++) {
+        fullOffset *= 10;
+        fullOffset += offsetDec[i];
+      }
+
+      Serial.print("  full offset = ");
+      Serial.println(fullOffset);
+
+      fullOffset *= OFFSET_SCALE;
+      fullOffset /= 500;
+
+      int8_t smallOffset;
+      if (fullOffset > 127) {
+        smallOffset = 127;
+      } else {
+        smallOffset = (uint8_t) fullOffset;
+      }
+      
+      if (offsetSign == '-') {
+        smallOffset = -smallOffset;
+      }
+
+      offsetBits = smallOffset;
+      offsetBits ^= 0x80;
+      offsetBits -= OFFSET_ADJUST;
+
+      if (outputActive) {
+        digipot->write(POT_1, offsetBits);
+      }
     } else {
       Serial.println("Offset Cancel");
     }
   }
 }
 
-const uint8_t OFFSET_SCREEN_CENTER_X = (20 - (OFFSET_DEC_SIZE + 2)) / 2;
+const uint8_t OFFSET_SCREEN_CENTER_X = (20 - (OFFSET_DEC_SIZE + 3)) / 2;
 void UIManager::offsetScreenRender() {
   Serial.println("OffsetScreenRender");
 
@@ -651,6 +770,7 @@ void UIManager::offsetScreenRender() {
   lcd->print("(( Offset  Editor ))");
 
   lcd->setCursorPosition(OFFSET_SCREEN_CENTER_X, EDITOR_SCREEN_CENTER_Y);
+  lcd->writeChar(offsetSignEd);
   voltageRender(offsetDecEd, OFFSET_DEC_SIZE);
 
   editorButtons(cursorPos - OFFSET_DEC_SIZE);

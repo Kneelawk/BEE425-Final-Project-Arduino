@@ -6,6 +6,8 @@
 #include "CoopLCD.h"
 #include "Debounce.h"
 #include "RotaryEncoder.h"
+#include "Wavegen.h"
+#include "DigiPot.h"
 
 #define SCREEN_MAIN 0
 #define SCREEN_FREQUENCY 1
@@ -40,12 +42,18 @@
 #define SIMPLE_RES_CANCEL 1
 #define SIMPLE_RES_SAVE 2
 
+const uint32_t AMPLITUDE_SCALE = 237;
+const uint8_t OFFSET_ADJUST = 3;
+const uint8_t OFFSET_SCALE = 132;
+
 class UIManager {
   ThreadManager *threads;
   CoopLCD *lcd;
   Debounce *forward;
   Debounce *backward;
   RotaryEncoder *rotary;
+  Wavegen *wavegen;
+  DigiPot *digipot;
 
   bool running = true;
 
@@ -125,14 +133,22 @@ class UIManager {
   // Amplitude decimals
   uint8_t amplitudeDec[AMPL_DEC_SIZE] = {1, 0, 0};
   uint8_t amplitudeDecEd[AMPL_DEC_SIZE] = {1, 0, 0};
+  // amplitude bits to be sent to the potentiometer
+  uint8_t amplitudeBits = AMPLITUDE_SCALE / 5;
 
   // Offset decimals
   uint8_t offsetDec[OFFSET_DEC_SIZE] = {0, 0, 0};
   uint8_t offsetDecEd[OFFSET_DEC_SIZE] = {0, 0, 0};
+  // whether the offset is positive or negative
+  uint8_t offsetSign = '+';
+  uint8_t offsetSignEd = '+';
+  // offset bits to be sent to the potentiometer
+  uint8_t offsetBits = 0x80 - OFFSET_ADJUST;
 
 public:
 
-  UIManager(ThreadManager *threads, CoopLCD *lcd, Debounce *forward, Debounce *backward, RotaryEncoder *rotary) : threads(threads), lcd(lcd), forward(forward), backward(backward), rotary(rotary) {}
+  UIManager(ThreadManager *threads, CoopLCD *lcd, Debounce *forward, Debounce *backward, RotaryEncoder *rotary, Wavegen *wavegen, DigiPot *digipot)
+    : threads(threads), lcd(lcd), forward(forward), backward(backward), rotary(rotary), wavegen(wavegen), digipot(digipot) {}
 
   virtual ~UIManager() { running = false; }
 
