@@ -8,7 +8,7 @@ void UIManager::begin() {
   rotary->setListener(std::bind(&UIManager::handleRotary, this, std::placeholders::_1));
 
   // set the wavegen to produce a 1Hz frequency by default
-  wavegen->setFrequency(1);
+  wavegen->setFrequency(1000);
 
   digipot->disable(POT_0);
   digipot->write(POT_1, 0x80 - OFFSET_ADJUST);
@@ -187,6 +187,7 @@ void UIManager::mainInput(uint8_t input) {
 
       case MAIN_POS_OFFSET:
         memcpy(offsetDecEd, offsetDec, OFFSET_DEC_SIZE);
+        offsetSignEd = offsetSign;
 
         screen = SCREEN_OFFSET;
         cursorPos = 0;
@@ -717,12 +718,55 @@ void UIManager::amplitudeScreenRender() {
 }
 
 void UIManager::offsetInput(uint8_t input) {
-  uint8_t res = simpleScreenInput(input, offsetDecEd, OFFSET_DEC_SIZE);
-  
-  if (res) {
-    cursorPos = MAIN_POS_OFFSET;
+  if (input == INPUT_RIGHT) {
+    if (editCursor) {
+      if (cursorPos > 0 && cursorPos < OFFSET_DEC_SIZE + 1) {
+        if (offsetDecEd[cursorPos - 1] <= 0) {
+          offsetDecEd[cursorPos - 1] = 9;
+        } else {
+          offsetDecEd[cursorPos - 1]--;
+        }
+      }
+    } else if (cursorPos < OFFSET_DEC_SIZE + 2) {
+      cursorPos++;
+    } else {
+      cursorPos = 0;
+    }
+  }
 
-    if (res == SIMPLE_RES_SAVE) {
+  if (input == INPUT_LEFT) {
+    if (editCursor) {
+      if (cursorPos > 0 && cursorPos < OFFSET_DEC_SIZE + 1) {
+        if (offsetDecEd[cursorPos - 1] >= 9) {
+          offsetDecEd[cursorPos - 1] = 0;
+        } else {
+          offsetDecEd[cursorPos - 1]++;
+        }
+      }
+    } else if (cursorPos > 0) {
+      cursorPos--;
+    } else {
+      cursorPos = OFFSET_DEC_SIZE + 2;
+    }
+  }
+
+  if (input == INPUT_FORWARD) {
+    if (cursorPos == 0) {
+      if (offsetSignEd != '-') {
+        offsetSignEd = '-';
+      } else {
+        offsetSignEd = '+';
+      }
+    } else if (cursorPos < OFFSET_DEC_SIZE + 1) {
+      editCursor = !editCursor;
+    } else if (cursorPos == OFFSET_DEC_SIZE + 1) {
+      screen = SCREEN_MAIN;
+      cursorPos = MAIN_POS_OFFSET;
+      Serial.println("Offset Cancel");
+    } else if (cursorPos == OFFSET_DEC_SIZE + 2) {
+      screen = SCREEN_MAIN;
+      cursorPos = MAIN_POS_OFFSET;
+
       memcpy(offsetDec, offsetDecEd, OFFSET_DEC_SIZE);
       offsetSign = offsetSignEd;
 
@@ -764,10 +808,16 @@ void UIManager::offsetInput(uint8_t input) {
       if (outputActive) {
         digipot->write(POT_1, offsetBits);
       }
-    } else {
-      Serial.println("Offset Cancel");
     }
   }
+
+  if (input == INPUT_BACKWARD) {
+    screen = SCREEN_MAIN;
+    cursorPos = MAIN_POS_OFFSET;
+    Serial.println("Offset Cancel");
+  }
+
+  redraw = true;
 }
 
 const uint8_t OFFSET_SCREEN_CENTER_X = (20 - (OFFSET_DEC_SIZE + 3)) / 2;
@@ -785,10 +835,10 @@ void UIManager::offsetScreenRender() {
   lcd->writeChar(offsetSignEd);
   voltageRender(offsetDecEd, OFFSET_DEC_SIZE);
 
-  editorButtons(cursorPos - OFFSET_DEC_SIZE);
+  editorButtons(cursorPos - (OFFSET_DEC_SIZE + 1));
 
-  if (cursorPos < OFFSET_DEC_SIZE) {
-    lcd->setCursorPosition(OFFSET_SCREEN_CENTER_X + (cursorPos > 0 ? cursorPos + 1 : cursorPos), EDITOR_SCREEN_CENTER_Y);
+  if (cursorPos < OFFSET_DEC_SIZE + 1) {
+    lcd->setCursorPosition(OFFSET_SCREEN_CENTER_X + (cursorPos > 1 ? cursorPos + 1 : cursorPos), EDITOR_SCREEN_CENTER_Y);
     lcd->cursorOn(true);
     if (editCursor) {
       lcd->cursorBlink(true);

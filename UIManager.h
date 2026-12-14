@@ -119,8 +119,8 @@ class UIManager {
   // ' ' = * 10^0
   // 'k' = * 10^3
   // 'M' = * 10^6
-  uint8_t frequencyMul = ' ';
-  uint8_t frequencyMulEd = ' ';
+  uint8_t frequencyMul = 'k';
+  uint8_t frequencyMulEd = 'k';
   // Position of the decimal in the frequency
   // 0 = just after 1st digit
   // 1 = just after 2nd digit
