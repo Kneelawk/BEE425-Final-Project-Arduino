@@ -43,6 +43,8 @@
 #define SIMPLE_RES_SAVE 2
 
 const uint32_t AMPLITUDE_SCALE = 237;
+const uint32_t AMPLITUDE_SCALE_SQUARE = 42;
+const uint32_t AMPLITUDE_ADJUST_SQUARE = 5;
 const uint8_t OFFSET_ADJUST = 3;
 const uint8_t OFFSET_SCALE = 132;
 
@@ -200,6 +202,8 @@ private:
   void phaseScreenRender();
 
   void amplitudeInput(uint8_t input);
+
+  void setAmplitude();
 
   void amplitudeScreenRender();
 

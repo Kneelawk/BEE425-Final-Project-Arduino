@@ -149,6 +149,7 @@ void UIManager::mainInput(uint8_t input) {
         Serial.println(waveformType);
 
         // set waveform type
+        setAmplitude(); // reset amplitude because square waves make a mess
         wavegen->setWaveType(waveformType);
         break;
       
@@ -650,33 +651,43 @@ void UIManager::amplitudeInput(uint8_t input) {
       Serial.println();
 
       // set amplitude
-      uint32_t fullAmplitude = amplitudeDec[0];
-      for (uint8_t i = 1; i < AMPL_DEC_SIZE; i++) {
-        fullAmplitude *= 10;
-        fullAmplitude += amplitudeDec[i];
-      }
-
-      Serial.print("  full ampl = ");
-      Serial.println(fullAmplitude);
-
-      fullAmplitude *= AMPLITUDE_SCALE;
-      fullAmplitude /= 500;
-
-      if (fullAmplitude > 255) {
-        amplitudeBits = 255;
-      } else {
-        amplitudeBits = (uint8_t) fullAmplitude;
-      }
-
-      Serial.print("  amplitude bits = ");
-      Serial.println(amplitudeBits);
-
-      if (outputActive) {
-        digipot->write(POT_0, amplitudeBits);
-      }
+      setAmplitude();
     } else {
       Serial.println("Amplitude Cancel");
     }
+  }
+}
+
+void UIManager::setAmplitude() {
+  uint32_t fullAmplitude = amplitudeDec[0];
+  for (uint8_t i = 1; i < AMPL_DEC_SIZE; i++) {
+    fullAmplitude *= 10;
+    fullAmplitude += amplitudeDec[i];
+  }
+
+  Serial.print("  full ampl = ");
+  Serial.println(fullAmplitude);
+
+  if (waveformType == WAVE_TYPE_SQUARE) {
+    // square waves come out at full 3.3V while everything else comes out at 0.6V
+    fullAmplitude *= AMPLITUDE_SCALE_SQUARE;
+    fullAmplitude -= min(AMPLITUDE_ADJUST_SQUARE, fullAmplitude); // no buffer underflow
+  } else {
+    fullAmplitude *= AMPLITUDE_SCALE;
+  }
+  fullAmplitude /= 500;
+
+  if (fullAmplitude > 255) {
+    amplitudeBits = 255;
+  } else {
+    amplitudeBits = (uint8_t) fullAmplitude;
+  }
+
+  Serial.print("  amplitude bits = ");
+  Serial.println(amplitudeBits);
+
+  if (outputActive) {
+    digipot->write(POT_0, amplitudeBits);
   }
 }
 
@@ -722,6 +733,7 @@ void UIManager::offsetInput(uint8_t input) {
       }
       Serial.println();
 
+      // set offset
       uint32_t fullOffset = offsetDec[0];
       for (uint8_t i = 1; i < OFFSET_DEC_SIZE; i++) {
         fullOffset *= 10;
