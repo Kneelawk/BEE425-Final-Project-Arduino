@@ -48,6 +48,18 @@ const uint32_t AMPLITUDE_ADJUST_SQUARE = 5;
 const uint8_t OFFSET_ADJUST = 3;
 const uint8_t OFFSET_SCALE = 132;
 
+const float FREQUENCY_MIN = 1.0;
+const float FREQUENCY_MAX = 200000.0;
+
+const float PHASE_MAX = 360.0;
+const uint8_t PHASE_MAXS[PHASE_DEC_SIZE] = {3, 9, 9};
+
+const uint32_t AMPLITUDE_MAX = 500;
+const uint8_t AMPLITUDE_MAXS[AMPL_DEC_SIZE] = {5, 9, 9};
+
+const uint32_t OFFSET_MAX = 500;
+const uint8_t OFFSET_MAXS[OFFSET_DEC_SIZE] = {5, 9, 9};
+
 class UIManager {
   ThreadManager *threads;
   CoopLCD *lcd;
@@ -127,16 +139,23 @@ class UIManager {
   // ...
   uint8_t frequencyDecPos = 0;
   uint8_t frequencyDecPosEd = 0;
+  // warnings when the frequency value is set too high or too low
+  bool frequencyWarnMin = false;
+  bool frequencyWarnMax = false;
 
   // Phase offset decimals
   uint8_t phaseDec[PHASE_DEC_SIZE] = {0, 0, 0};
   uint8_t phaseDecEd[PHASE_DEC_SIZE] = {0, 0, 0};
+  // phase warnings
+  bool phaseWarnMax = false;
 
   // Amplitude decimals
   uint8_t amplitudeDec[AMPL_DEC_SIZE] = {1, 0, 0};
   uint8_t amplitudeDecEd[AMPL_DEC_SIZE] = {1, 0, 0};
   // amplitude bits to be sent to the potentiometer
   uint8_t amplitudeBits = AMPLITUDE_SCALE / 5;
+  // amplitude warnings
+  bool amplitudeWarnMax = false;
 
   // Offset decimals
   uint8_t offsetDec[OFFSET_DEC_SIZE] = {0, 0, 0};
@@ -146,6 +165,8 @@ class UIManager {
   uint8_t offsetSignEd = '+';
   // offset bits to be sent to the potentiometer
   uint8_t offsetBits = 0x80 - OFFSET_ADJUST;
+  // offset warnings
+  bool offsetWarnMax = false;
 
 public:
 
@@ -195,9 +216,13 @@ private:
 
   void frequencyInput(uint8_t input);
 
+  void frequencyCheckBounds(uint8_t dec[FREQ_DEC_SIZE], uint8_t mul, uint8_t decPos);
+
   void frequencyScreenRender();
 
   void phaseInput(uint8_t input);
+
+  void phaseCheckBounds(uint8_t dec[PHASE_DEC_SIZE]);
 
   void phaseScreenRender();
 
@@ -205,13 +230,17 @@ private:
 
   void setAmplitude();
 
+  void amplitudeCheckBounds(uint8_t dec[AMPL_DEC_SIZE]);
+
   void amplitudeScreenRender();
 
   void offsetInput(uint8_t input);
 
+  void offsetCheckBounds(uint8_t dec[OFFSET_DEC_SIZE]);
+
   void offsetScreenRender();
 
-  uint8_t simpleScreenInput(uint8_t input, uint8_t *dec, uint8_t decSize);
+  uint8_t simpleScreenInput(uint8_t input, uint8_t *dec, const uint8_t *max, uint8_t decSize);
 
   void editorButtons(uint8_t cursor);
 };

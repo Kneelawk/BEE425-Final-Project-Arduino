@@ -157,6 +157,8 @@ void UIManager::mainInput(uint8_t input) {
         memcpy(frequencyDecEd, frequencyDec, FREQ_DEC_SIZE);
         frequencyMulEd = frequencyMul;
         frequencyDecPosEd = frequencyDecPos;
+        frequencyWarnMin = false;
+        frequencyWarnMax = false;
 
         screen = SCREEN_FREQUENCY;
         cursorPos = 0;
@@ -167,6 +169,7 @@ void UIManager::mainInput(uint8_t input) {
 
       case MAIN_POS_PHASE:
         memcpy(phaseDecEd, phaseDec, PHASE_DEC_SIZE);
+        phaseWarnMax = false;
 
         screen = SCREEN_PHASE;
         cursorPos = 0;
@@ -177,6 +180,7 @@ void UIManager::mainInput(uint8_t input) {
 
       case MAIN_POS_AMPLITUDE:
         memcpy(amplitudeDecEd, amplitudeDec, AMPL_DEC_SIZE);
+        amplitudeWarnMax = false;
 
         screen = SCREEN_AMPLITUDE;
         cursorPos = 0;
@@ -188,6 +192,7 @@ void UIManager::mainInput(uint8_t input) {
       case MAIN_POS_OFFSET:
         memcpy(offsetDecEd, offsetDec, OFFSET_DEC_SIZE);
         offsetSignEd = offsetSign;
+        offsetWarnMax = false;
 
         screen = SCREEN_OFFSET;
         cursorPos = 0;
@@ -535,6 +540,24 @@ void UIManager::frequencyInput(uint8_t input) {
           break;
       }
 
+      if (frequency > FREQUENCY_MAX) {
+        frequency = FREQUENCY_MAX;
+
+        frequencyDec[0] = 2;
+        frequencyDec[1] = 0;
+        frequencyDec[2] = 0;
+        frequencyDecPos = 2;
+        frequencyMul = 'k';
+      } else if (frequency < FREQUENCY_MIN) {
+        frequency = FREQUENCY_MIN;
+
+        frequencyDec[0] = 1;
+        frequencyDec[1] = 0;
+        frequencyDec[2] = 0;
+        frequencyDecPos = 0;
+        frequencyMul = ' ';
+      }
+
       Serial.print("  freq = ");
       Serial.println(frequency, 2);
 
@@ -549,7 +572,44 @@ void UIManager::frequencyInput(uint8_t input) {
     Serial.println("Frequency Cancel");
   }
 
+  frequencyCheckBounds(frequencyDecEd, frequencyMulEd, frequencyDecPosEd);
+
   redraw = true;
+}
+
+void UIManager::frequencyCheckBounds(uint8_t dec[FREQ_DEC_SIZE], uint8_t mul, uint8_t decPos) {
+  float frequency = dec[0];
+  for (uint8_t i = 1; i < FREQ_DEC_SIZE; i++) {
+    frequency *= 10;
+    frequency += dec[i];
+  }
+
+  switch (decPos) {
+    case 0:
+    default:
+      frequency /= 100.0;
+      break;
+    case 1:
+      frequency /= 10.0;
+      break;
+    case 2:
+      break;
+  }
+
+  switch (mul) {
+    case ' ':
+    default:
+      break;
+    case 'k':
+      frequency *= 1000.0;
+      break;
+    case 'M':
+      frequency *= 1000000.0;
+      break;
+  }
+
+  frequencyWarnMax = frequency > FREQUENCY_MAX;
+  frequencyWarnMin = frequency < FREQUENCY_MIN;
 }
 
 const uint8_t FREQUENCY_SCREEN_CENTER_X = (20 - (FREQ_DEC_SIZE + 4)) / 2;
@@ -566,6 +626,14 @@ void UIManager::frequencyScreenRender() {
   lcd->setCursorPosition(FREQUENCY_SCREEN_CENTER_X, EDITOR_SCREEN_CENTER_Y);
   frequencyRender(frequencyDecEd, frequencyMulEd, frequencyDecPosEd);
 
+  if (frequencyWarnMax) {
+    lcd->setCursorPosition(FREQUENCY_SCREEN_CENTER_X - 2, 2);
+    lcd->print("MAX: 200.kHz");
+  } else if (frequencyWarnMin) {
+    lcd->setCursorPosition(FREQUENCY_SCREEN_CENTER_X - 2, 2);
+    lcd->print("MIN: 1.00Hz");
+  }
+
   editorButtons(cursorPos - (FREQ_DEC_SIZE + 2));
 
   if (cursorPos < (FREQ_DEC_SIZE + 2)) {
@@ -578,7 +646,7 @@ void UIManager::frequencyScreenRender() {
 }
 
 void UIManager::phaseInput(uint8_t input) {
-  uint8_t res = simpleScreenInput(input, phaseDecEd, PHASE_DEC_SIZE);
+  uint8_t res = simpleScreenInput(input, phaseDecEd, PHASE_MAXS, PHASE_DEC_SIZE);
 
   if (res) {
     cursorPos = MAIN_POS_PHASE;
@@ -603,11 +671,31 @@ void UIManager::phaseInput(uint8_t input) {
       Serial.print("  phase = ");
       Serial.println(phase, 1);
 
+      if (phase > PHASE_MAX) {
+        phase = PHASE_MAX;
+
+        phaseDec[0] = 3;
+        phaseDec[1] = 6;
+        phaseDec[2] = 0;
+      }
+
       wavegen->setPhase(phase);
     } else {
       Serial.println("Phase Cancel");
     }
   }
+
+  phaseCheckBounds(phaseDecEd);
+}
+
+void UIManager::phaseCheckBounds(uint8_t dec[PHASE_DEC_SIZE]) {
+  float phase = dec[0];
+  for (uint8_t i = 1; i < PHASE_DEC_SIZE; i++) {
+    phase *= 10;
+    phase += dec[i];
+  }
+
+  phaseWarnMax = phase > PHASE_MAX;
 }
 
 const uint8_t PHASE_SCREEN_CENTER_X = (20 - (PHASE_DEC_SIZE + 1)) / 2;
@@ -624,6 +712,11 @@ void UIManager::phaseScreenRender() {
   lcd->setCursorPosition(PHASE_SCREEN_CENTER_X, EDITOR_SCREEN_CENTER_Y);
   phaseRender(phaseDecEd);
 
+  if (phaseWarnMax) {
+    lcd->setCursorPosition(PHASE_SCREEN_CENTER_X - 2, 2);
+    lcd->print("MAX: 360\xDF");
+  }
+
   editorButtons(cursorPos - PHASE_DEC_SIZE);
 
   if (cursorPos < PHASE_DEC_SIZE) {
@@ -636,7 +729,7 @@ void UIManager::phaseScreenRender() {
 }
 
 void UIManager::amplitudeInput(uint8_t input) {
-  uint8_t res = simpleScreenInput(input, amplitudeDecEd, AMPL_DEC_SIZE);
+  uint8_t res = simpleScreenInput(input, amplitudeDecEd, AMPLITUDE_MAXS, AMPL_DEC_SIZE);
   
   if (res) {
     cursorPos = MAIN_POS_AMPLITUDE;
@@ -657,6 +750,8 @@ void UIManager::amplitudeInput(uint8_t input) {
       Serial.println("Amplitude Cancel");
     }
   }
+
+  amplitudeCheckBounds(amplitudeDecEd);
 }
 
 void UIManager::setAmplitude() {
@@ -668,6 +763,14 @@ void UIManager::setAmplitude() {
 
   Serial.print("  full ampl = ");
   Serial.println(fullAmplitude);
+
+  if (fullAmplitude > AMPLITUDE_MAX) {
+    fullAmplitude = AMPLITUDE_MAX;
+
+    amplitudeDec[0] = 5;
+    amplitudeDec[1] = 0;
+    amplitudeDec[2] = 0;
+  }
 
   if (waveformType == WAVE_TYPE_SQUARE) {
     // square waves come out at full 3.3V while everything else comes out at 0.6V
@@ -692,6 +795,16 @@ void UIManager::setAmplitude() {
   }
 }
 
+void UIManager::amplitudeCheckBounds(uint8_t dec[AMPL_DEC_SIZE]) {
+  uint32_t fullAmplitude = dec[0];
+  for (uint8_t i = 1; i < AMPL_DEC_SIZE; i++) {
+    fullAmplitude *= 10;
+    fullAmplitude += dec[i];
+  }
+
+  amplitudeWarnMax = fullAmplitude > AMPLITUDE_MAX;
+}
+
 const uint8_t AMPLITUDE_SCREEN_CENTER_X = (20 - (AMPL_DEC_SIZE + 2)) / 2;
 void UIManager::amplitudeScreenRender() {
   Serial.println("AmplitudeScreenRender");
@@ -705,6 +818,11 @@ void UIManager::amplitudeScreenRender() {
 
   lcd->setCursorPosition(AMPLITUDE_SCREEN_CENTER_X, EDITOR_SCREEN_CENTER_Y);
   voltageRender(amplitudeDecEd, AMPL_DEC_SIZE);
+
+  if (amplitudeWarnMax) {
+    lcd->setCursorPosition(AMPLITUDE_SCREEN_CENTER_X - 2, 2);
+    lcd->print("MAX: 5.00V");
+  }
 
   editorButtons(cursorPos - AMPL_DEC_SIZE);
 
@@ -722,7 +840,7 @@ void UIManager::offsetInput(uint8_t input) {
     if (editCursor) {
       if (cursorPos > 0 && cursorPos < OFFSET_DEC_SIZE + 1) {
         if (offsetDecEd[cursorPos - 1] <= 0) {
-          offsetDecEd[cursorPos - 1] = 9;
+          offsetDecEd[cursorPos - 1] = OFFSET_MAXS[cursorPos - 1];
         } else {
           offsetDecEd[cursorPos - 1]--;
         }
@@ -737,7 +855,7 @@ void UIManager::offsetInput(uint8_t input) {
   if (input == INPUT_LEFT) {
     if (editCursor) {
       if (cursorPos > 0 && cursorPos < OFFSET_DEC_SIZE + 1) {
-        if (offsetDecEd[cursorPos - 1] >= 9) {
+        if (offsetDecEd[cursorPos - 1] >= OFFSET_MAXS[cursorPos - 1]) {
           offsetDecEd[cursorPos - 1] = 0;
         } else {
           offsetDecEd[cursorPos - 1]++;
@@ -787,6 +905,13 @@ void UIManager::offsetInput(uint8_t input) {
       Serial.print("  full offset = ");
       Serial.println(fullOffset);
 
+      if (fullOffset > OFFSET_MAX) {
+        fullOffset = OFFSET_MAX;
+        offsetDec[0] = 5;
+        offsetDec[1] = 0;
+        offsetDec[2] = 0;
+      }
+
       fullOffset *= OFFSET_SCALE;
       fullOffset /= 500;
 
@@ -803,7 +928,7 @@ void UIManager::offsetInput(uint8_t input) {
 
       offsetBits = smallOffset;
       offsetBits ^= 0x80;
-      offsetBits -= OFFSET_ADJUST;
+      offsetBits -= min(OFFSET_ADJUST, offsetBits);
 
       if (outputActive) {
         digipot->write(POT_1, offsetBits);
@@ -817,7 +942,19 @@ void UIManager::offsetInput(uint8_t input) {
     Serial.println("Offset Cancel");
   }
 
+  offsetCheckBounds(offsetDecEd);
+
   redraw = true;
+}
+
+void UIManager::offsetCheckBounds(uint8_t dec[OFFSET_DEC_SIZE]) {
+  uint32_t fullOffset = dec[0];
+  for (uint8_t i = 1; i < OFFSET_DEC_SIZE; i++) {
+    fullOffset *= 10;
+    fullOffset += dec[i];
+  }
+
+  offsetWarnMax = fullOffset > OFFSET_MAX;
 }
 
 const uint8_t OFFSET_SCREEN_CENTER_X = (20 - (OFFSET_DEC_SIZE + 3)) / 2;
@@ -835,6 +972,11 @@ void UIManager::offsetScreenRender() {
   lcd->writeChar(offsetSignEd);
   voltageRender(offsetDecEd, OFFSET_DEC_SIZE);
 
+  if (offsetWarnMax) {
+    lcd->setCursorPosition(OFFSET_SCREEN_CENTER_X - 3, 2);
+    lcd->print("MAX: +-5.00V");
+  }
+
   editorButtons(cursorPos - (OFFSET_DEC_SIZE + 1));
 
   if (cursorPos < OFFSET_DEC_SIZE + 1) {
@@ -846,12 +988,12 @@ void UIManager::offsetScreenRender() {
   }
 }
 
-uint8_t UIManager::simpleScreenInput(uint8_t input, uint8_t *dec, uint8_t decSize) {
+uint8_t UIManager::simpleScreenInput(uint8_t input, uint8_t *dec, const uint8_t *max, uint8_t decSize) {
   if (input == INPUT_RIGHT) {
     if (editCursor) {
       if (cursorPos < decSize) {
         if (dec[cursorPos] <= 0) {
-          dec[cursorPos] = 9;
+          dec[cursorPos] = max[cursorPos];
         } else {
           dec[cursorPos]--;
         }
@@ -866,7 +1008,7 @@ uint8_t UIManager::simpleScreenInput(uint8_t input, uint8_t *dec, uint8_t decSiz
   if (input == INPUT_LEFT) {
     if (editCursor) {
       if (cursorPos < decSize) {
-        if (dec[cursorPos] >= 9) {
+        if (dec[cursorPos] >= max[cursorPos]) {
           dec[cursorPos] = 0;
         } else {
           dec[cursorPos]++;
